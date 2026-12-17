@@ -43,6 +43,9 @@ class _PharmacyDashboardScreenState extends State<PharmacyDashboardScreen>
       obj('/api/reports/sales/', {'period': 'today'}),
       obj('/api/reports/sales/', {'period': 'month'}),
       obj('/api/reports/inventory/'),
+      // Same endpoint and figure as the web pharmacy home and mobile counter:
+      // stock at cost, so the two clients never disagree.
+      obj('/api/pharmacy/items/valuation/'),
     ]);
   }
 
@@ -75,7 +78,7 @@ class _PharmacyDashboardScreenState extends State<PharmacyDashboardScreen>
           if (!snap.hasData) {
             return const SkeletonCards(cards: 3, statRow: true);
           }
-          final [today, month, stock] = snap.data!;
+          final [today, month, stock, valuation] = snap.data!;
           final low = ((stock['low_stock'] as List?) ?? [])
               .cast<Map<String, dynamic>>();
           final expiring = ((stock['expiring_batches'] as List?) ?? [])
@@ -109,8 +112,8 @@ class _PharmacyDashboardScreenState extends State<PharmacyDashboardScreen>
                 ),
                 KpiTile(
                   icon: Icons.inventory_2_outlined,
-                  label: 'Stock value (retail)',
-                  value: money(stock['retail_value']),
+                  label: 'Stock at cost',
+                  value: money(valuation['cost_value']),
                   color: EnhancedTheme.infoBlue,
                 ),
                 KpiTile(

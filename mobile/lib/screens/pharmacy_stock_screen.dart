@@ -97,21 +97,55 @@ class PharmacyStockScreen extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+class _Header extends StatefulWidget {
   final List<Map<String, dynamic>> items;
   const _Header({required this.items});
 
   @override
+  State<_Header> createState() => _HeaderState();
+}
+
+class _HeaderState extends State<_Header> {
+  // The list is one page, so its rows cannot total the whole shelf. Read the
+  // server valuation instead, the same figure web and the dashboard show.
+  Map<String, dynamic> _valuation = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadValuation();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Header oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.items, widget.items)) _loadValuation();
+  }
+
+  Future<void> _loadValuation() async {
+    try {
+      final r = await api.get('/api/pharmacy/items/valuation/');
+      if (!mounted) return;
+      setState(() => _valuation = (r as Map).cast<String, dynamic>());
+    } catch (_) {
+      if (mounted) setState(() => _valuation = const {});
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final items = widget.items;
     final low = items.where((r) => r['is_low_stock'] == true).length;
-    final onHand = items.fold<num>(
+    final localUnits = items.fold<num>(
       0,
       (sum, r) => sum + ((r['quantity_on_hand'] as num?) ?? 0),
     );
-    final retail = items.fold<num>(0, (sum, r) {
+    final localRetail = items.fold<num>(0, (sum, r) {
       final price = num.tryParse('${r['unit_price']}') ?? 0;
       return sum + price * ((r['quantity_on_hand'] as num?) ?? 0);
     });
+    final onHand = _valuation['units'] ?? localUnits;
+    final retail = _valuation['retail_value'] ?? localRetail;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(
