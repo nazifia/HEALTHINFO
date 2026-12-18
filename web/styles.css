@@ -344,7 +344,7 @@ dl.detail dd .table-wrap td, dl.detail dd .table-wrap th { padding: 8px 10px; fo
 }
 .chip button { background: none; border: 0; color: var(--brand-dark); padding: 0; font-size: 15px; cursor: pointer; }
 button.chip.pick { cursor: pointer; }
-button.chip.pick:hover { background: var(--brand); color: #fff; }
+button.chip.pick:hover, button.chip.pick[aria-pressed="true"] { background: var(--brand); color: #fff; }
 
 .answer { white-space: pre-wrap; }
 

@@ -50,8 +50,20 @@ for (const path of ['/', '/clinical', '/r/patients', '/platform', '/analytics'])
 assert.ok(src.includes('href="#/facility"'), 'no facility link in the sidebar');
 assert.ok(src.includes('/facility$/, viewFacility'), 'no /facility route');
 assert.ok(src.includes('async function viewFacility()'), 'viewFacility not defined');
-assert.ok(src.includes("Api.get('/api/tenants/prescribing/')"),
+assert.ok(src.includes("Api.get('/api/tenants/prescribing/', params)"),
   'the picker does not read the server list');
+// The picker searches hospitals and pharmacies on the server and can narrow to
+// one kind, instead of scrolling a state's whole wall of tiles.
+const picker = src.slice(src.indexOf('async function viewFacility()'),
+  src.indexOf('/* ------------------------------------------------------------- pharmacy */'));
+assert.ok(picker.includes('id="facility-search"'), 'no facility search form');
+assert.ok(picker.includes("params.search = q"), 'search box not sent to the API');
+assert.ok(picker.includes("params.kind = kind"), 'kind filter not sent to the API');
+assert.ok(picker.includes("data-kind=\"hospital\"") ||
+  picker.includes("['hospital', 'Hospitals']"), 'no hospital chip');
+assert.ok(picker.includes("['pharmacy', 'Pharmacies']"), 'no pharmacy chip');
+assert.ok(picker.includes('clearTimeout(timer)'), 'search is not debounced');
+assert.ok(picker.includes('mine !== seq'), 'stale search responses are not ignored');
 
 // Leaving is not the same act for the two seats that can: the platform admin's
 // visit is trailed, a prescriber's pick is not.

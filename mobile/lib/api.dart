@@ -102,8 +102,12 @@ class Api {
   /// GET /api/tenants/prescribing/ — the facilities an independent prescriber
   /// may write under: the live ones inside the state on their row. Anyone
   /// else is answered an empty list; they already have their organization.
-  Future<List<dynamic>> prescribingFacilities() =>
-      getAll('/api/tenants/prescribing/');
+  ///
+  /// [query] carries the picker's search box (`search`) and kind tab (`kind`),
+  /// so a state with many hospitals and pharmacies is narrowed on the server
+  /// instead of listing every one of them.
+  Future<List<dynamic>> prescribingFacilities([Map<String, String>? query]) =>
+      getAll('/api/tenants/prescribing/', query);
 
   /// True when this seat runs its own portal's user list (is_module_admin).
   static bool canManageUsers(Map<String, dynamic>? u) =>

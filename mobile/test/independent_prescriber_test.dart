@@ -48,11 +48,24 @@ void main() {
   test('the picker reads the server list and nothing wider', () {
     // getAll, not getList: a state with more than one page of facilities
     // would otherwise hide the rest of them from the picker.
-    expect(apiSrc, contains("getAll('/api/tenants/prescribing/')"));
-    expect(picker, contains('api.prescribingFacilities()'));
+    expect(apiSrc,
+        contains("getAll('/api/tenants/prescribing/', query)"));
+    expect(picker, contains('api.prescribingFacilities('));
     // Picking is a scope change: the cached seat carried the last facility's
     // tenant and idle timeout.
     expect(picker, contains('api.forgetMe()'));
+  });
+
+  test('the picker searches hospitals and pharmacies on the server', () {
+    // Search and kind ride as query params, never a full-state list filter
+    // that has to hold every facility in memory.
+    expect(picker, contains("'search': q"));
+    expect(picker, contains("'kind': _kind"));
+    expect(picker, contains('Search hospital or pharmacy'));
+    expect(picker, contains("'hospital': 'Hospitals'"));
+    expect(picker, contains("'pharmacy': 'Pharmacies'"));
+    expect(picker, contains('_debounce'));
+    expect(picker, contains('No matching facility'));
   });
 
   test('only the platform admin\'s step out is trailed', () {

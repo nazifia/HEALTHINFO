@@ -1,5 +1,5 @@
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count
+from django.db.models import Count, F
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
@@ -36,6 +36,9 @@ class TenantViewSet(viewsets.ModelViewSet):
     serializer_class = TenantSerializer
     permission_classes = [IsSuperAdmin]
     filterset_fields = ("subscription_status", "status", "kind")
+    # Type-ahead search for the facility pickers: a prescriber finds a hospital
+    # or pharmacy by name, address or local government, never by guessing ids.
+    search_fields = ("name", "slug", "address", "kind", "jurisdiction__name")
 
     def get_queryset(self):
         """Every facility, narrowed to the picked state when there is one.
@@ -128,11 +131,17 @@ class TenantViewSet(viewsets.ModelViewSet):
         user = request.user
         if not (user.is_independent and user.jurisdiction_id):
             return Response([])
-        rows = Tenant.objects.filter(
+        qs = Tenant.objects.filter(
             status=Tenant.Status.ACTIVE,
             subscription_status=Tenant.SubscriptionStatus.APPROVED,
             jurisdiction__in=user.jurisdiction.subtree(),
-        ).values("id", "slug", "name", "kind").order_by("name")
+        )
+        # ?search= and ?kind= go through the same filter backends as every
+        # other list, after the state fence so no query can widen past it.
+        rows = self.filter_queryset(qs).order_by("name").values(
+            "id", "slug", "name", "kind", "address",
+            jurisdiction_name=F("jurisdiction__name"),
+        )
         return Response(list(rows))
 
     @action(detail=True, methods=["post"], url_path="open")

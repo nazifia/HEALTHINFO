@@ -303,8 +303,9 @@ reach. Pharmacists prescribe here too, the same as the licensed cadres.
 
 1. **The prescriber writes** `POST /api/prescriptions/` under a facility (an
    independent prescriber picks one in their state — `GET
-   /api/tenants/prescribing/`). A list body is one prescription of several
-   drugs.
+   /api/tenants/prescribing/`, searchable with `?search=` on name/address/LGA
+   and narrowable with `?kind=hospital|pharmacy`, in the web and mobile
+   pickers alike). A list body is one prescription of several drugs.
 2. **The counter finds it** on the number the patient hands over — `GET
    /api/prescriptions/scripts/by-number/?number=&undispensed=1` — which
    returns this pharmacy's own `scripts`, its facility's `orders`,

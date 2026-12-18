@@ -91,7 +91,7 @@ void main() {
       'lib/screens/pharmacy_orders_screen.dart': "api.getAll('/api/pharmacy/suppliers/'",
       'lib/screens/pharmacy_stock_screen.dart': "api.getAll('/api/pharmacy/suppliers/'",
       'lib/screens/user_management_screen.dart': "api.getAll('/api/pharmacy/hmos/')",
-      'lib/api.dart': "getAll('/api/tenants/prescribing/')",
+      'lib/api.dart': "getAll('/api/tenants/prescribing/', query)",
     }.entries) {
       expect(src(entry.key), contains(entry.value), reason: entry.key);
     }

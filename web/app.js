@@ -4023,40 +4023,104 @@ async function viewGov() {
  * it. The list is the server's (/api/tenants/prescribing/) and so is the
  * fence: picking here only sets the header every later call carries, and the
  * write is checked against the state on their row all over again.
+ *
+ * A state holds every hospital and pharmacy in it, so the list is searched on
+ * the server (name, address or LGA) and narrowable to one kind, rather than
+ * making a prescriber scroll a wall of tiles to find their workplace.
  */
 async function viewFacility() {
   if (!await ensureChrome()) return;
   if (!isIndependent()) {
     return errorBox(new Error('Independent prescribers only.'));
   }
-  spinner();
-  let rows;
-  try {
-    rows = await Api.get('/api/tenants/prescribing/');
-  } catch (e) { return errorBox(e); }
-  const tile = (r) =>
-    `<button type="button" class="tile linktile" data-slug="${esc(r.slug)}" data-name="${esc(r.name)}">
-      <span class="tile-label">${ico(r.kind === 'pharmacy' ? 'pill' : 'shield')}${esc(r.name)}</span>
-      <span class="muted">${esc(r.kind)}</span></button>`;
   render(`<div class="page-head"><h2>Where are you prescribing?</h2></div>
     <p class="muted">Your licence covers the whole state, but a prescription belongs
       to one facility. Pick the one you are working in — you can change it at any
       time from the badge in the top bar.</p>
     ${Api.tenant ? `<p class="muted">Currently writing under <b>${esc(Api.tenantName || Api.tenant)}</b>.</p>` : ''}
-    ${rows.length ? `<div class="tiles">${rows.map(tile).join('')}</div>`
-      : `<p class="muted">No facility in your state is open to you yet. Ask the
-         platform admin to check the state on your account, and that the facility
-         you work with has been approved.</p>`}`);
-  for (const b of document.querySelectorAll('[data-slug]')) {
+    <form id="facility-search" class="toolbar" role="search">
+      <input type="search" id="facility-q" name="q" autocomplete="off"
+             placeholder="Search by hospital or pharmacy name, address or LGA…"
+             aria-label="Search hospitals and pharmacies">
+      <button>Search</button>
+    </form>
+    <div class="chips" id="facility-kinds" role="group" aria-label="Facility kind">
+      ${[['', 'All'], ['hospital', 'Hospitals'], ['pharmacy', 'Pharmacies']].map(([k, label]) =>
+        `<button type="button" class="chip pick" data-kind="${k}" aria-pressed="${k === ''}">${label}</button>`).join('')}
+    </div>
+    <div id="facility-list" aria-live="polite"><p class="muted">Loading facilities…</p></div>`);
+
+  const form = $('#facility-search');
+  const box = $('#facility-q');
+  const kindsEl = $('#facility-kinds');
+  const listEl = $('#facility-list');
+  let kind = '';
+  let seq = 0;
+  let timer = null;
+
+  const paint = (rows, query) => {
+    if (!rows.length) {
+      const what = kind ? (kind === 'pharmacy' ? 'pharmacies' : 'hospitals')
+        : 'hospital or pharmacy';
+      listEl.innerHTML = `<p class="muted">${query || kind
+        ? `No ${what} ${query ? `matching <b>${esc(query)}</b>` : 'open to you'} in your state.`
+        : 'No facility in your state is open to you yet. Ask the platform admin ' +
+          'to check the state on your account, and that the facility you work with ' +
+          'has been approved.'}</p>`;
+      return;
+    }
+    const tile = (r) =>
+      `<button type="button" class="tile linktile" data-slug="${esc(r.slug)}" data-name="${esc(r.name)}">
+        <span class="tile-label">${ico(r.kind === 'pharmacy' ? 'pill' : 'shield')}${esc(r.name)}</span>
+        <span class="muted">${esc(r.kind)}${r.jurisdiction_name ? ` · ${esc(r.jurisdiction_name)}` : ''}</span>
+        ${r.address ? `<span class="muted">${esc(r.address)}</span>` : ''}
+      </button>`;
+    listEl.innerHTML = `<div class="tiles">${rows.map(tile).join('')}</div>`;
+    for (const b of listEl.querySelectorAll('[data-slug]')) {
+      b.onclick = () => {
+        Api.tenant = b.dataset.slug;
+        Api.tenantName = b.dataset.name;
+        // Reload rather than route: every cached list on the page was read in
+        // the scope that just changed.
+        location.hash = '#/clinical';
+        location.reload();
+      };
+    }
+  };
+
+  const load = async () => {
+    const q = box.value.trim();
+    const params = {};
+    if (q) params.search = q;
+    if (kind) params.kind = kind;
+    const mine = ++seq;
+    listEl.innerHTML = `<p class="muted">${q || kind ? 'Searching…' : 'Loading facilities…'}</p>`;
+    let rows;
+    try {
+      rows = await Api.get('/api/tenants/prescribing/', params);
+    } catch (e) {
+      if (mine !== seq) return;
+      listEl.innerHTML = `<p class="muted">${esc(e.message || String(e))}</p>`;
+      return;
+    }
+    if (mine !== seq) return;  // a later keystroke or chip already asked
+    paint(rows, q);
+  };
+
+  box.oninput = () => { clearTimeout(timer); timer = setTimeout(load, 250); };
+  form.onsubmit = (e) => { e.preventDefault(); clearTimeout(timer); load(); };
+  for (const b of kindsEl.querySelectorAll('[data-kind]')) {
     b.onclick = () => {
-      Api.tenant = b.dataset.slug;
-      Api.tenantName = b.dataset.name;
-      // Reload rather than route: every cached list on the page was read in
-      // the scope that just changed.
-      location.hash = '#/clinical';
-      location.reload();
+      if (kind === b.dataset.kind) return;
+      kind = b.dataset.kind;
+      for (const x of kindsEl.querySelectorAll('[data-kind]')) {
+        x.setAttribute('aria-pressed', String(x === b));
+      }
+      clearTimeout(timer);
+      load();
     };
   }
+  load();
 }
 
 /* ------------------------------------------------------------- pharmacy */

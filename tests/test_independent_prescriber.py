@@ -61,6 +61,56 @@ def test_picker_lists_only_facilities_in_their_state(world):
     assert away.slug not in [r["slug"] for r in rows]
 
 
+def test_picker_searches_hospitals_and_pharmacies_in_their_state(world):
+    doctor, here, away, _drug = world
+    ikeja = here.jurisdiction
+    pharmacy = Tenant.objects.create(
+        name="Ikeja Community Pharmacy", slug="ikeja-community-pharmacy",
+        kind=Tenant.Kind.PHARMACY, jurisdiction=ikeja,
+        address="12 Allen Avenue",
+    )
+    other = Tenant.objects.create(
+        name="Lekki General Hospital", slug="lekki-general",
+        kind=Tenant.Kind.HOSPITAL, jurisdiction=ikeja.parent,
+        address="1 Admiralty Way",
+    )
+    # Same name and kind, but across the state line: the state fence comes
+    # first, so no query can reach it.
+    Tenant.objects.create(
+        name="Ikeja Community Pharmacy Kano", slug="ikeja-pharmacy-kano",
+        kind=Tenant.Kind.PHARMACY, jurisdiction=away.jurisdiction,
+    )
+    c = _client(doctor)
+    rows = c.get("/api/tenants/prescribing/", {"search": "community"}).json()
+    assert [r["slug"] for r in rows] == [pharmacy.slug]
+    assert rows[0]["kind"] == "pharmacy"
+    assert rows[0]["address"] == "12 Allen Avenue"
+    assert rows[0]["jurisdiction_name"] == "Ikeja"
+    # Address and local government are searchable too.
+    rows = c.get("/api/tenants/prescribing/", {"search": "Admiralty"}).json()
+    assert [r["slug"] for r in rows] == [other.slug]
+    rows = c.get("/api/tenants/prescribing/", {"search": "Ikeja"}).json()
+    assert {r["slug"] for r in rows} == {here.slug, pharmacy.slug}
+    # The kind tabs narrow to hospitals or pharmacies, never both.
+    assert {r["slug"] for r in c.get(
+        "/api/tenants/prescribing/", {"kind": "hospital"}).json()} == {
+            here.slug, other.slug}
+    assert [r["slug"] for r in c.get(
+        "/api/tenants/prescribing/", {"kind": "pharmacy"}).json()] == [
+            pharmacy.slug]
+    # Search and kind together.
+    rows = c.get("/api/tenants/prescribing/",
+                 {"search": "ikeja", "kind": "pharmacy"}).json()
+    assert [r["slug"] for r in rows] == [pharmacy.slug]
+    # A query nothing matches is empty, not the whole state.
+    assert c.get("/api/tenants/prescribing/", {"search": "zzzz"}).json() == []
+    # A non-prescriber still gets nothing back, query or not.
+    staff = User.objects.create_user(
+        phone="08030000002", password="x", role=Role.TENANT_ADMIN, tenant=here)
+    assert _client(staff).get("/api/tenants/prescribing/",
+                              {"search": "ikeja"}).json() == []
+
+
 def test_writes_under_a_facility_in_their_state(world):
     doctor, here, _away, drug = world
     response = _order(_client(doctor, here), drug)
